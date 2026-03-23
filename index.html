@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>URL → QRコード化</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #181c24;
+      --line: #2a3140;
+      --text: #f5f7fb;
+      --muted: #a9b3c7;
+      --accent: #7dd3fc;
+      --accent2: #c084fc;
+      --danger: #fb7185;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, "Noto Sans JP", system-ui, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(125, 211, 252, 0.12), transparent 30%),
+        radial-gradient(circle at top right, rgba(192, 132, 252, 0.12), transparent 30%),
+        var(--bg);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .app {
+      width: min(100%, 760px);
+      background: rgba(24, 28, 36, 0.9);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(8px);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 4vw, 40px);
+      line-height: 1.1;
+    }
+
+    .sub {
+      margin: 0 0 20px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    input[type="url"] {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #0e131b;
+      color: var(--text);
+      outline: none;
+      font-size: 16px;
+    }
+
+    input[type="url"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(125, 211, 252, 0.14);
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:hover { transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+
+    .primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #08111c;
+    }
+
+    .secondary {
+      background: #242c39;
+      color: var(--text);
+      border: 1px solid var(--line);
+    }
+
+    .danger {
+      background: rgba(251, 113, 133, 0.14);
+      color: #ffd8df;
+      border: 1px solid rgba(251, 113, 133, 0.3);
+    }
+
+    .note {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .status {
+      min-height: 24px;
+      margin-top: 10px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .status.error { color: #ffb4c0; }
+    .status.ok { color: #b9fbc0; }
+
+    .qr-wrap {
+      display: grid;
+      place-items: center;
+      min-height: 320px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+      border: 1px dashed var(--line);
+      border-radius: 16px;
+      padding: 18px;
+    }
+
+    #qrcode {
+      background: white;
+      padding: 14px;
+      border-radius: 12px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.2);
+    }
+
+    .placeholder {
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.7;
+    }
+
+    .history {
+      margin-top: 20px;
+    }
+
+    .history h2 {
+      margin: 0 0 10px;
+      font-size: 18px;
+    }
+
+    .history-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .history-item {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 8px;
+      align-items: center;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.02);
+    }
+
+    .history-url {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .mini {
+      padding: 8px 10px;
+      font-size: 13px;
+      border-radius: 10px;
+    }
+
+    @media (max-width: 760px) {
+      .grid { grid-template-columns: 1fr; }
+      .app { padding: 18px; }
+      .history-item { grid-template-columns: 1fr; }
+      .row button { flex: 1 1 auto; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>URL → QRコード化</h1>
+    <p class="sub">
+      URLを入力してボタンを押すだけでQRコードを生成します。PNG保存にも対応。
+      ついでに履歴も残るので、地味に便利です。
+    </p>
+
+    <section class="grid">
+      <div class="panel">
+        <label for="urlInput">URL</label>
+        <input
+          id="urlInput"
+          type="url"
+          placeholder="https://example.com"
+          autocomplete="off"
+        />
+
+        <div class="row">
+          <button id="generateBtn" class="primary">QRコード生成</button>
+          <button id="downloadBtn" class="secondary">PNG保存</button>
+          <button id="clearBtn" class="danger">クリア</button>
+        </div>
+
+        <div id="status" class="status"></div>
+
+        <p class="note">
+          先頭は <strong>https://</strong> を推奨。入力ミスがあると、QR化はできても飛び先が壊れます。<br />
+          QRコードは嘘をつきません。人間はつきます。
+        </p>
+
+        <section class="history">
+          <div class="row" style="justify-content: space-between; margin-top: 0;">
+            <h2>最近使ったURL</h2>
+            <button id="clearHistoryBtn" class="secondary mini">履歴削除</button>
+          </div>
+          <div id="historyList" class="history-list"></div>
+        </section>
+      </div>
+
+      <div class="panel">
+        <div class="qr-wrap" id="qrWrap">
+          <div class="placeholder" id="placeholder">
+            ここにQRコードが表示されます。<br />
+            まずはURLを入れて生成してください。
+          </div>
+          <div id="qrcode" style="display:none;"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const urlInput = document.getElementById('urlInput');
+    const generateBtn = document.getElementById('generateBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+    const qrcodeEl = document.getElementById('qrcode');
+    const placeholder = document.getElementById('placeholder');
+    const statusEl = document.getElementById('status');
+    const historyList = document.getElementById('historyList');
+
+    const STORAGE_KEY = 'qr_url_history_v1';
+    let qrInstance = null;
+
+    function setStatus(message, type = '') {
+      statusEl.textContent = message;
+      statusEl.className = 'status';
+      if (type) statusEl.classList.add(type);
+    }
+
+    function normalizeUrl(value) {
+      const trimmed = value.trim();
+      if (!trimmed) return '';
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      return 'https://' + trimmed;
+    }
+
+    function isValidUrl(value) {
+      try {
+        new URL(value);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function loadHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(url) {
+      const current = loadHistory().filter(item => item !== url);
+      current.unshift(url);
+      const trimmed = current.slice(0, 8);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const items = loadHistory();
+      historyList.innerHTML = '';
+
+      if (items.length === 0) {
+        historyList.innerHTML = '<div class="note" style="margin-top:0;">履歴はまだありません。</div>';
+        return;
+      }
+
+      items.forEach(url => {
+        const item = document.createElement('div');
+        item.className = 'history-item';
+
+        const text = document.createElement('div');
+        text.className = 'history-url';
+        text.textContent = url;
+        text.title = url;
+
+        const useBtn = document.createElement('button');
+        useBtn.className = 'secondary mini';
+        useBtn.textContent = '使う';
+        useBtn.addEventListener('click', () => {
+          urlInput.value = url;
+          generateQr();
+        });
+
+        const openBtn = document.createElement('button');
+        openBtn.className = 'secondary mini';
+        openBtn.textContent = '開く';
+        openBtn.addEventListener('click', () => {
+          window.open(url, '_blank', 'noopener');
+        });
+
+        item.append(text, useBtn, openBtn);
+        historyList.appendChild(item);
+      });
+    }
+
+    function clearQr() {
+      qrcodeEl.innerHTML = '';
+      qrcodeEl.style.display = 'none';
+      placeholder.style.display = 'block';
+      qrInstance = null;
+    }
+
+    function generateQr() {
+      const normalized = normalizeUrl(urlInput.value);
+      urlInput.value = normalized;
+
+      if (!normalized) {
+        clearQr();
+        setStatus('URLを入力してください。', 'error');
+        return;
+      }
+
+      if (!isValidUrl(normalized)) {
+        clearQr();
+        setStatus('URLの形式が変です。例: https://example.com', 'error');
+        return;
+      }
+
+      qrcodeEl.innerHTML = '';
+      placeholder.style.display = 'none';
+      qrcodeEl.style.display = 'block';
+
+      qrInstance = new QRCode(qrcodeEl, {
+        text: normalized,
+        width: 256,
+        height: 256,
+        correctLevel: QRCode.CorrectLevel.H
+      });
+
+      saveHistory(normalized);
+      setStatus('QRコードを生成しました。', 'ok');
+    }
+
+    function downloadQr() {
+      const img = qrcodeEl.querySelector('img');
+      const canvas = qrcodeEl.querySelector('canvas');
+
+      if (!img && !canvas) {
+        setStatus('先にQRコードを生成してください。', 'error');
+        return;
+      }
+
+      const link = document.createElement('a');
+      const safeName = (urlInput.value || 'qr-code')
+        .replace(/^https?:\/\//, '')
+        .replace(/[^a-zA-Z0-9_-]+/g, '_')
+        .slice(0, 40) || 'qr-code';
+
+      link.download = `${safeName}.png`;
+
+      if (canvas) {
+        link.href = canvas.toDataURL('image/png');
+      } else {
+        link.href = img.src;
+      }
+
+      link.click();
+      setStatus('PNGを保存しました。', 'ok');
+    }
+
+    generateBtn.addEventListener('click', generateQr);
+    downloadBtn.addEventListener('click', downloadQr);
+
+    clearBtn.addEventListener('click', () => {
+      urlInput.value = '';
+      clearQr();
+      setStatus('入力とQR表示をクリアしました。');
+      urlInput.focus();
+    });
+
+    clearHistoryBtn.addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      renderHistory();
+      setStatus('履歴を削除しました。');
+    });
+
+    urlInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') generateQr();
+    });
+
+    renderHistory();
+  </script>
+</body>
+</html>
